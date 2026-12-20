@@ -1,0 +1,32 @@
+# Prepara una versión: cuando llega la rama "subir" con los instaladores, comprueba cada .sha256,
+# crea la versión en Releases como BORRADOR (nadie la ve hasta que el dueño la publique) y borra la rama.
+name: Preparar versión (borrador)
+on:
+  push:
+    branches: [subir]
+permissions:
+  contents: write
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: subir }
+      - name: Juntar y comprobar los archivos
+        run: |
+          cd subir
+          for p in *.parte1; do [ -e "$p" ] || continue; b="${p%.parte1}"; cat "$b".parte* > "$b"; rm "$b".parte*; done
+          for f in *.sha256; do sha256sum -c "$f"; done
+          echo "V=$(tr -d ' \n' < version.txt)" >> $GITHUB_ENV
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.V }}
+          name: Montaje ${{ env.V }}
+          target_commitish: main
+          body_path: subir/notas.md
+          draft: true
+          files: |
+            subir/Montaje-*
+      - name: Borrar la rama subir
+        if: always()
+        run: git push origin --delete subir
